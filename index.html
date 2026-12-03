@@ -306,13 +306,13 @@
     entries.forEach(function(e){
       var pid=e[0],p=e[1];
       html+='<div class="waiting-slot filled">'
-        +'<span class="wp-dot" style="background:'+p.color+'"></span>'
+        +'<span class="wp-avatar" style="background:'+p.color+'"></span>'
         +'<span class="wp-name">'+p.name+(pid===myId()?' （你）':'')+(p.online===false?' （離線）':'')+'</span>'
-        +'<span class="wp-host">'+(pid===data.host?'👑 房主':'')+'</span>'
+        +'<span class="wp-host">'+(pid===data.host?'<img class="crown" src="img/icon_crown.webp" alt="">房主':'')+'</span>'
         +'</div>';
     });
     for(var i=entries.length;i<4;i++){
-      html+='<div class="waiting-slot empty"><span class="wp-dot" style="background:#555"></span><span class="wp-name" style="color:#555">等待中…</span><span class="wp-host"></span></div>';
+      html+='<div class="waiting-slot empty"><span class="wp-avatar empty"></span><span class="wp-name" style="color:#555">等待中…</span><span class="wp-host"></span></div>';
     }
     document.getElementById('waiting-players').innerHTML=html;
     var btn=document.getElementById('online-start-btn');
@@ -1278,6 +1278,56 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
 @keyframes fresh-node { 0%,49% { transform:scale(1.7); } 50%,100% { transform:none; } }
 @media (prefers-reduced-motion:reduce) { .ev-card.fresh .ev-name, .ev-card.fresh::before { animation:none; } }
 
+/* ══ v11：文字方塊美編（Codex 零件）══ */
+.paper-panel { position:relative; background:var(--paper) url(img/paper_texture.webp) center/256px repeat !important; }
+.paper-panel > .pc { position:absolute; width:58px; height:58px; background:url(img/panel_corner.webp) left top/contain no-repeat; pointer-events:none; z-index:1; }
+.pc.tl { top:-6px; left:-6px; } .pc.tr { top:-6px; right:-6px; transform:scaleX(-1); }
+.pc.bl { bottom:-6px; left:-6px; transform:scaleY(-1); } .pc.br { bottom:-6px; right:-6px; transform:scale(-1,-1); }
+.paper-panel > *:not(.pc) { position:relative; z-index:2; }
+.ribbon { display:flex !important; align-items:center; justify-content:center; min-height:64px; padding:0 64px 8px !important; margin:0 auto 6px;
+  background:url(img/ribbon_banner.webp) center/100% 100% no-repeat !important; color:#fff !important; font-weight:900; letter-spacing:3px;
+  text-shadow:-2px -2px 0 var(--ink),2px -2px 0 var(--ink),-2px 2px 0 var(--ink),2px 2px 0 var(--ink),3px 4px 0 var(--ink) !important;
+  border:none !important; box-shadow:none !important; width:fit-content; max-width:100%; }
+.online-title.ribbon { font-size:clamp(22px,3vw,30px); min-width:280px; }
+.rules-badge.ribbon { font-size:24px; min-width:240px; transform:rotate(-2deg); }
+.ui-icon { width:100%; height:100%; object-fit:contain; display:block; }
+.btn-icon { width:30px; height:30px; vertical-align:middle; margin:-6px 8px -4px 0; }
+.online-card-icon { width:84px; height:84px; margin:0 auto 6px; font-size:0; }
+.online-card { transition:transform .15s; }
+.online-card:hover { transform:translate(-2px,-3px) rotate(-1deg); }
+.online-card:hover .online-card-icon img { animation:icon-bob .6s ease-in-out infinite alternate; }
+@keyframes icon-bob { to { transform:translateY(-5px) rotate(-4deg); } }
+.rule-icon { width:64px; height:64px; flex-shrink:0; font-size:0; }
+.s-icon { width:46px; height:46px; margin:0 auto 4px; font-size:0; }
+.rule-num { background:transparent !important; display:flex; align-items:center; justify-content:center; }
+.rule-num span { display:flex; align-items:center; justify-content:center; width:92px; height:92px; color:#fff; font-size:44px; font-weight:900;
+  -webkit-mask:url(img/step_badge.webp) center/contain no-repeat; mask:url(img/step_badge.webp) center/contain no-repeat; background:var(--ink); position:relative; }
+.rule-num { position:relative; }
+.rule-num::before { content:''; position:absolute; width:92px; height:92px; background:url(img/step_badge.webp) center/contain no-repeat; filter:drop-shadow(3px 3px 0 var(--ink)); }
+.rule-num span { -webkit-mask:url(img/step_badge.webp) center/86% no-repeat; mask:url(img/step_badge.webp) center/86% no-repeat;
+  text-shadow:-2px -2px 0 var(--ink),2px -2px 0 var(--ink),-2px 2px 0 var(--ink),2px 2px 0 var(--ink); }
+.rule-block:nth-child(1) .rule-num span { background:var(--red); }
+.rule-block:nth-child(2) .rule-num span { background:var(--ink); }
+.rule-block:nth-child(3) .rule-num span { background:var(--green); }
+.rule-block:nth-child(4) .rule-num span { background:var(--blue); }
+.rule-block:nth-child(5) .rule-num span { background:var(--gold); }
+.rule-block { background:var(--paper) url(img/paper_texture.webp) center/256px repeat !important; }
+.rule-content { background:transparent !important; }
+.wp-avatar { width:30px; height:30px; flex-shrink:0; border-radius:50%; border:2.5px solid var(--ink); position:relative; overflow:hidden; }
+.wp-avatar::after { content:''; position:absolute; inset:3px 3px 0; background:#fff; -webkit-mask:url(img/icon_player.webp) center bottom/contain no-repeat; mask:url(img/icon_player.webp) center bottom/contain no-repeat; }
+.wp-avatar.empty { background:#ccc; border-style:dashed; }
+.wp-avatar.empty::after { background:#999; }
+.wp-host { display:flex; align-items:center; gap:4px; }
+.crown { width:26px; height:26px; }
+.rule-num span, .rule-num::before { width:64px; height:64px; font-size:32px; }
+@media (max-width:900px), (max-height:520px) {
+  .rule-num span, .rule-num::before { width:58px; height:58px; font-size:28px; }
+  .rule-icon { width:44px; height:44px; }
+  .online-card-icon { width:64px; height:64px; }
+  .ribbon { padding:0 44px 6px !important; min-height:52px; }
+  .online-title.ribbon { min-width:0; }
+}
+
 </style>
 </head>
 <body>
@@ -1381,7 +1431,7 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
     <div class="splash-eyebrow">✦ 歷史時間線遊戲 ✦</div>
     <h1 class="splash-logo-wrap"><img class="splash-logo" src="img/logo_main.webp" alt="Once upon a Time灣"></h1>
     <div class="splash-tagline">每一張卡，都是一段過去</div>
-    <div class="splash-setup">
+    <div class="splash-setup paper-panel"><i class="pc tl"></i><i class="pc tr"></i><i class="pc bl"></i><i class="pc br"></i>
       <div class="splash-label">玩家人數</div>
       <div class="count-row">
         <button class="count-btn" onclick="setCount(1)">1</button>
@@ -1394,7 +1444,7 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
       <div class="player-inputs" id="player-inputs"></div>
       <button class="start-btn" onclick="startGame()">✦ 穿越時空，出發！ ✦</button>
       <div style="margin-top:12px;">
-        <button class="online-btn" onclick="showOnlineScreen()">🌐 連線對戰</button>
+        <button class="online-btn" onclick="showOnlineScreen()"><img class="btn-icon" src="img/icon_online.webp" alt="">連線對戰</button>
       </div>
     </div>
   </div>
@@ -1415,18 +1465,18 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
       </g>
     </svg>
   </div>
-  <div class="online-content" id="online-panel-lobby">
+  <div class="online-content paper-panel" id="online-panel-lobby"><i class="pc tl"></i><i class="pc tr"></i><i class="pc bl"></i><i class="pc br"></i>
     <button class="back-btn" onclick="hideOnlineScreen()">← 返回</button>
-    <div class="online-title">🌐 連線對戰</div>
+    <div class="online-title ribbon">連線對戰</div>
     <div class="online-subtitle">最多 4 人，各用自己的裝置</div>
     <div class="online-cards">
       <div class="online-card" onclick="showCreateRoom()">
-        <div class="online-card-icon">🏠</div>
+        <div class="online-card-icon"><img class="ui-icon" src="img/icon_create.webp" alt=""></div>
         <div class="online-card-label">建立新房間</div>
         <div class="online-card-desc">產生房間碼，等朋友加入</div>
       </div>
       <div class="online-card" onclick="showJoinRoom()">
-        <div class="online-card-icon">🚪</div>
+        <div class="online-card-icon"><img class="ui-icon" src="img/icon_join.webp" alt=""></div>
         <div class="online-card-label">加入房間</div>
         <div class="online-card-desc">輸入房間碼，加入遊戲</div>
       </div>
@@ -1434,9 +1484,9 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
   </div>
 
   <!-- 建立房間面板 -->
-  <div class="online-content gone" id="online-panel-create">
+  <div class="online-content paper-panel gone" id="online-panel-create"><i class="pc tl"></i><i class="pc tr"></i><i class="pc bl"></i><i class="pc br"></i>
     <button class="back-btn" onclick="backToLobby()">← 返回</button>
-    <div class="online-title">建立新房間</div>
+    <div class="online-title ribbon">建立新房間</div>
     <div class="online-form">
       <div class="online-form-label">你的名字</div>
       <input class="online-input" id="create-name" placeholder="輸入名字" maxlength="8"/>
@@ -1450,9 +1500,9 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
   </div>
 
   <!-- 加入房間面板 -->
-  <div class="online-content gone" id="online-panel-join">
+  <div class="online-content paper-panel gone" id="online-panel-join"><i class="pc tl"></i><i class="pc tr"></i><i class="pc bl"></i><i class="pc br"></i>
     <button class="back-btn" onclick="backToLobby()">← 返回</button>
-    <div class="online-title">加入房間</div>
+    <div class="online-title ribbon">加入房間</div>
     <div class="online-form">
       <div class="online-form-label">你的名字</div>
       <input class="online-input" id="join-name" placeholder="輸入名字" maxlength="8"/>
@@ -1463,18 +1513,18 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
   </div>
 
   <!-- 等待室 -->
-  <div class="online-content gone" id="online-panel-waiting">
-    <div class="online-title">等待玩家加入</div>
+  <div class="online-content paper-panel gone" id="online-panel-waiting"><i class="pc tl"></i><i class="pc tr"></i><i class="pc bl"></i><i class="pc br"></i>
+    <div class="online-title ribbon">等待玩家加入</div>
     <div class="room-code-display">
       <div class="room-code-label">房間碼</div>
       <div class="room-code-num" id="room-code-num">7823</div>
       <div class="room-code-hint">分享這個號碼給朋友</div>
     </div>
     <div class="waiting-players" id="waiting-players">
-      <div class="waiting-slot filled"><span class="wp-dot" style="background:#e85050"></span><span class="wp-name">小明（你）</span><span class="wp-host">👑 房主</span></div>
-      <div class="waiting-slot filled"><span class="wp-dot" style="background:#2d9e60"></span><span class="wp-name">小花</span><span class="wp-host"></span></div>
-      <div class="waiting-slot empty"><span class="wp-dot" style="background:#555"></span><span class="wp-name" style="color:#555">等待中…</span><span class="wp-host"></span></div>
-      <div class="waiting-slot empty"><span class="wp-dot" style="background:#555"></span><span class="wp-name" style="color:#555">等待中…</span><span class="wp-host"></span></div>
+      <div class="waiting-slot filled"><span class="wp-avatar" style="background:#e85050"></span><span class="wp-name">小明（你）</span><span class="wp-host"><img class="crown" src="img/icon_crown.webp" alt="">房主</span></div>
+      <div class="waiting-slot filled"><span class="wp-avatar" style="background:#2d9e60"></span><span class="wp-name">小花</span><span class="wp-host"></span></div>
+      <div class="waiting-slot empty"><span class="wp-avatar empty"></span><span class="wp-name" style="color:#555">等待中…</span><span class="wp-host"></span></div>
+      <div class="waiting-slot empty"><span class="wp-avatar empty"></span><span class="wp-name" style="color:#555">等待中…</span><span class="wp-host"></span></div>
     </div>
     <div class="waiting-hint">2～4 人即可開始</div>
     <button class="start-btn" id="online-start-btn" style="display:none;" onclick="window.fbStartGame&&window.fbStartGame()">✦ 開始遊戲 ✦</button>
@@ -1490,15 +1540,15 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
         <div class="rules-title"><img class="rules-logo" src="img/logo_bar.webp" alt="Once upon a Time灣"></div>
         <div class="rules-tagline">穿越時空前，先看這裡！</div>
       </div>
-      <div class="rules-badge">遊戲規則</div>
+      <div class="rules-badge ribbon">遊戲規則</div>
     </div>
 
     <div class="rules-body">
 
       <div class="rule-block">
-        <div class="rule-num">1</div>
+        <div class="rule-num"><span>1</span></div>
         <div class="rule-content">
-          <div class="rule-icon">🃏</div>
+          <div class="rule-icon"><img class="ui-icon" src="img/icon_draw.webp" alt=""></div>
           <div class="rule-text">
             <div class="rule-title">輪到你，選牌堆抽牌！<span class="sfx">ドロー！</span></div>
             <div class="rule-desc">
@@ -1511,9 +1561,9 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
       </div>
 
       <div class="rule-block">
-        <div class="rule-num">2</div>
+        <div class="rule-num"><span>2</span></div>
         <div class="rule-content">
-          <div class="rule-icon">🗂️</div>
+          <div class="rule-icon"><img class="ui-icon" src="img/icon_era.webp" alt=""></div>
           <div class="rule-text">
             <div class="rule-title">點欄位，猜是哪個時代！<span class="sfx">どこだ！？</span></div>
             <div class="rule-desc">
@@ -1526,9 +1576,9 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
       </div>
 
       <div class="rule-block">
-        <div class="rule-num">3</div>
+        <div class="rule-num"><span>3</span></div>
         <div class="rule-content">
-          <div class="rule-icon">📅</div>
+          <div class="rule-icon"><img class="ui-icon" src="img/icon_timeline.webp" alt=""></div>
           <div class="rule-text">
             <div class="rule-title">插對時間位置，加更多分！<span class="sfx">正確！！</span></div>
             <div class="rule-desc">
@@ -1541,9 +1591,9 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
       </div>
 
       <div class="rule-block">
-        <div class="rule-num">4</div>
+        <div class="rule-num"><span>4</span></div>
         <div class="rule-content">
-          <div class="rule-icon">⚡</div>
+          <div class="rule-icon"><img class="ui-icon" src="img/icon_oops.webp" alt=""></div>
           <div class="rule-text">
             <div class="rule-title">猜錯怎麼辦？<span class="sfx">ドンマイ！</span></div>
             <div class="rule-desc">
@@ -1556,9 +1606,9 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
       </div>
 
       <div class="rule-block">
-        <div class="rule-num">5</div>
+        <div class="rule-num"><span>5</span></div>
         <div class="rule-content">
-          <div class="rule-icon">🏆</div>
+          <div class="rule-icon"><img class="ui-icon" src="img/icon_trophy.webp" alt=""></div>
           <div class="rule-text">
             <div class="rule-title">牌堆用完，看結果！<span class="sfx">勝者！</span></div>
             <div class="rule-desc">
@@ -1574,22 +1624,22 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
 
     <div class="score-bar">
       <div class="score-item">
-        <div class="s-icon">🗂️</div>
+        <div class="s-icon"><img class="ui-icon" src="img/icon_era.webp" alt=""></div>
         <div class="s-label">課本牌欄位</div>
         <div class="s-val"><em>+1</em> 分</div>
       </div>
       <div class="score-item">
-        <div class="s-icon">⭐</div>
+        <div class="s-icon"><img class="ui-icon" src="img/icon_star.webp" alt=""></div>
         <div class="s-label">機會牌欄位</div>
         <div class="s-val"><em>+5</em> 分</div>
       </div>
       <div class="score-item">
-        <div class="s-icon">📅</div>
+        <div class="s-icon"><img class="ui-icon" src="img/icon_timeline.webp" alt=""></div>
         <div class="s-label">時序正確</div>
         <div class="s-val">+<em>N</em> 分</div>
       </div>
       <div class="score-item">
-        <div class="s-icon">❌</div>
+        <div class="s-icon"><img class="ui-icon" src="img/icon_cross.webp" alt=""></div>
         <div class="s-label">任何猜錯</div>
         <div class="s-val"><em>0</em> 分</div>
       </div>
