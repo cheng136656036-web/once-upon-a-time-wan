@@ -133,6 +133,13 @@
         var cd=cardById(id); if(cd){ cd.stampRevealed=true; p[col].push(cd); }
       });
     }
+    if(!force && window.markFresh){
+      var prev={}; (window.placed||[]).forEach(function(cl){ cl.forEach(function(x){ prev[x.id]=1; }); });
+      var who=(window.players||[]).find(function(x){ return x.id===data.currentPlayer; });
+      p.forEach(function(cl){ cl.forEach(function(x){
+        if(!prev[x.id] && x.id!==window.lastPlacedId) window.markFresh(x.id, who&&who.color, 1700);   // 全螢幕特效結束後才閃
+      }); });
+    }
     window.placed=p;
     var h={}, gh=g.cardHistory||{};
     Object.keys(gh).forEach(function(k){ h[k.slice(1)]={colScored:!!gh[k]}; });
@@ -1227,7 +1234,7 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
 #turn-frame { display:none; position:fixed; inset:0; z-index:90; pointer-events:none; border:7px solid var(--pc,#151313);
   box-shadow:inset 0 0 28px color-mix(in srgb, var(--pc,#151313) 55%, transparent); }
 #turn-frame.show { display:block; }
-.yourturn { position:fixed; inset:0; z-index:96; display:none; align-items:center; justify-content:center; background:rgba(21,19,19,.4); pointer-events:none; }
+.yourturn { position:fixed; inset:0; z-index:96; display:none; align-items:center; justify-content:center; background:rgba(21,19,19,.22); pointer-events:none; }
 .yourturn.show { display:flex; animation:yt-in .4s cubic-bezier(.22,1,.36,1); }
 .yourturn > div { background:var(--pc); color:#fff; font-size:clamp(48px,7vw,88px); font-weight:900; padding:16px 54px; border:5px solid var(--ink);
   box-shadow:10px 10px 0 var(--ink); transform:rotate(-3deg); text-align:center;
@@ -1259,6 +1266,17 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
   .lv-tag-col { top:70px; }
 }
 @media (prefers-reduced-motion:reduce) { .deck-btn.lv-pulse, .yourturn.show { animation:none; } }
+
+/* ══ v10：剛放上的牌整條反白快閃 ══ */
+.ev-card.fresh .ev-name { background:color-mix(in srgb, var(--pc) 15%, #fff); border-color:var(--pc); color:var(--ink);
+  box-shadow:0 0 0 3px var(--pc), 3px 3px 0 var(--ink); animation:fresh-flash .34s linear var(--fd,0ms) 9; }
+.ev-card.fresh .ev-year { color:var(--pc); }
+.ev-card.fresh::before { background:var(--pc); animation:fresh-node .34s linear var(--fd,0ms) 9; }
+.ev-card.fresh .ev-tag { background:var(--ink); }
+.ev-new { display:inline-block; margin-left:8px; padding:0 6px; font-size:11px; line-height:18px; font-weight:900; color:#fff; background:var(--pc); vertical-align:1px; }
+@keyframes fresh-flash { 0%,49% { background:var(--pc); color:#fff; transform:scale(1.04); } 50%,100% { background:#fff; color:var(--ink); transform:none; } }
+@keyframes fresh-node { 0%,49% { transform:scale(1.7); } 50%,100% { transform:none; } }
+@media (prefers-reduced-motion:reduce) { .ev-card.fresh .ev-name, .ev-card.fresh::before { animation:none; } }
 
 </style>
 </head>
@@ -1424,8 +1442,8 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
       <input class="online-input" id="create-name" placeholder="輸入名字" maxlength="8"/>
       <div class="online-form-label" style="margin-top:14px;">每回合時間</div>
       <div class="time-row">
-        <button class="time-btn sel" onclick="selectTime(10,this)">10 秒</button>
-        <button class="time-btn" onclick="selectTime(15,this)">15 秒</button>
+        <button class="time-btn sel" onclick="selectTime(15,this)">15 秒</button>
+        <button class="time-btn" onclick="selectTime(20,this)">20 秒</button>
       </div>
       <button class="start-btn" style="margin-top:20px;" onclick="showWaitingRoom()">建立房間</button>
     </div>
@@ -1593,7 +1611,7 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
       <div class="turn-who" id="turn-who">—</div>
       <div class="turn-phase" id="turn-phase">抽一張牌</div>
     </div>
-    <div id="turn-timer"><span id="timer-num">10</span></div>
+    <div id="turn-timer"><span id="timer-num">15</span></div>
     <div class="scoreboard" id="scoreboard"></div>
     <button class="sound-btn" id="sound-btn" onclick="toggleSound()" aria-label="音效開關">音效 開</button>
     <button class="board-view-btn" id="board-view-btn" style="display:none" onclick="openBoardView()">牌桌總覽</button>
@@ -1974,15 +1992,24 @@ function renderCols(){
     }
     cards.innerHTML=html;
   }
+  var fe=document.querySelector('.ev-card.fresh');            // 牌多需要捲動時，捲到剛放上的那張
+  if(fe && fe.scrollIntoView) fe.scrollIntoView({block:'nearest'});
 }
 
 // 牌的種類：機會牌一律金色，其餘依臺灣史／世界史
 function cardKind(card){ return card.cat==='bonus'?'bonus':(card.type==='world'?'world':'taiwan'); }
-var lastPlacedId=null, lastPlacedTimer=null;
+var lastPlacedId=null, lastPlacedTimer=null, lastPlacedColor='#e3121b', lastPlacedAt=0;
+// 標記剛放上的牌：放牌者顏色反白快閃，之後淡色底保持幾秒（delay 用負值，重畫時動畫不會從頭再來）
+function markFresh(id,color,startDelay){
+  lastPlacedId=id; lastPlacedColor=color||'#e3121b'; lastPlacedAt=Date.now()+(startDelay||0);
+  clearTimeout(lastPlacedTimer);
+  lastPlacedTimer=setTimeout(function(){ lastPlacedId=null; renderCols(); },(startDelay||0)+6500);
+}
 function evCardHTML(card){
-  var k=cardKind(card), fresh=(card.id===lastPlacedId)?' fresh':'';
+  var k=cardKind(card), isFresh=(card.id===lastPlacedId);
   var tag=k==='bonus'?'<span class="ev-tag">機會</span>':(k==='world'?'<span class="ev-tag">世界</span>':'');
-  return '<div class="ev-card '+k+fresh+'"><span class="ev-year">'+(card.stampRevealed?card.year:'？')+'</span>'
+  var attr=isFresh?' style="--pc:'+lastPlacedColor+';--fd:'+(lastPlacedAt-Date.now())+'ms"':'';
+  return '<div class="ev-card '+k+(isFresh?' fresh':'')+'"'+attr+'><span class="ev-year">'+(card.stampRevealed?card.year:'？')+'</span>'
     +'<span class="ev-name">'+card.event+tag+'</span></div>';
 }
 // 插入縫：直接標出前後兩張牌的年份，學生一看就知道在比哪兩年
@@ -2192,8 +2219,7 @@ function closeReveal(){ document.getElementById('modal-reveal').classList.remove
 // ══ 放牌 ══
 function placeCard(c,card,stamp){
   card.stampRevealed=stamp; placed[c].push(card); placed[c].sort(function(a,b){return a.year-b.year;});
-  lastPlacedId=card.id; clearTimeout(lastPlacedTimer);
-  lastPlacedTimer=setTimeout(function(){ lastPlacedId=null; },3500);   // 新放上的牌閃一下
+  markFresh(card.id,(players[currentPlayer]||{}).color,1800);   // 自己的特效結束後開始閃
 }
 
 // ══ 回合結束 ══
@@ -2543,7 +2569,7 @@ function showWaitingRoom(isJoin){
   if(!isJoin){
     // 建立房間
     var name=document.getElementById('create-name').value.trim()||'玩家1';
-    var timeSec=parseInt(document.querySelector('.time-btn.sel').textContent)||10;
+    var timeSec=parseInt(document.querySelector('.time-btn.sel').textContent)||15;
     if(window.fbCreateRoom){ window.fbCreateRoom(name,timeSec); }
     else { showPanel('online-panel-waiting'); }
   } else {
