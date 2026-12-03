@@ -146,6 +146,34 @@
     if(window.renderBoardModal) window.renderBoardModal();
   }
 
+  // ── 共編感：輪到的人指到哪裡（live）、答題結果（fx），各自獨立路徑，不會觸發整個房間重畫 ──
+  var _liveSendT=0, _livePending=null, _liveTimer=null, _liveLast='';
+  window.fbLive = function(st){
+    if(!window._roomCode || window._onlineCurrentPlayer!==myId()) return;
+    st.by=myId();
+    var key=JSON.stringify(st); if(key===_liveLast) return; _liveLast=key;
+    _livePending=st;
+    var wait=Math.max(0,90-(Date.now()-_liveSendT));       // 最多每 0.09 秒送一次
+    clearTimeout(_liveTimer);
+    _liveTimer=setTimeout(function(){ _liveSendT=Date.now(); set(ref(db,'live/'+window._roomCode),_livePending); },wait);
+  };
+  window.fbFx = function(fx){
+    if(!window._roomCode) return;
+    fx.by=myId(); fx.ts=Date.now(); fx.n=Math.random();
+    set(ref(db,'fx/'+window._roomCode),fx);
+  };
+  var _liveListening=false;
+  function listenLive(code){
+    if(_liveListening) return; _liveListening=true;
+    onValue(ref(db,'live/'+code),function(s){ window._liveState=s.val()||null; if(window.applyLiveView) window.applyLiveView(); });
+    var first=true;
+    onValue(ref(db,'fx/'+code),function(s){
+      var v=s.val(); if(first){ first=false; return; }        // 剛連上時的舊結果不播
+      if(!v || v.by===myId()) return;
+      if(window.showRemoteFx) window.showRemoteFx(v);
+    });
+  }
+
   // 抽牌：用 transaction 從共用牌堆拿，保證每張牌只會被一個人抽到
   window.fbDraw = async function(kind){
     var code=window._roomCode, key=(kind==='bonus')?'bonusDeck':'bookDeck', drawn=null;
@@ -203,6 +231,8 @@
     if(keys.length<2){alert('至少需要 2 位在線的玩家！');return;}
     var seed=Date.now();
     var ids=function(arr){return arr.map(function(x){return x.id;});};
+    await set(ref(db,'live/'+code),null);
+    await set(ref(db,'fx/'+code),null);
     await update(ref(db,'rooms/'+code),{
       game:{
         bookDeck:ids(seededShuffle(BOOK.slice(),seed)),
@@ -312,7 +342,7 @@
         window._myTurnKey=null;
         if(window.onlineTimeoutReveal) window.onlineTimeoutReveal();
       }
-      if(isMyTurn){ window._myTurnKey=turnKey; window._turnBusy=false; if(window.sfxYourTurn) window.sfxYourTurn(); }
+      if(isMyTurn){ window._myTurnKey=turnKey; window._turnBusy=false; if(window.sfxYourTurn) window.sfxYourTurn(); if(window.showYourTurn) setTimeout(window.showYourTurn,50); }
     }
     if(window.players){
       var idx=window.players.findIndex(function(p){return p.id===data.currentPlayer;});
@@ -373,6 +403,7 @@
     var bc=document.getElementById('bonus-count'); if(bc) bc.style.color='#bbb';
     var bv=document.getElementById('board-view-btn'); if(bv) bv.style.display='inline-block';
     applyGameState(data,true);
+    listenLive(window._roomCode);
     var myIdx=window.players.findIndex(function(p){return p.id===myId();});
     window._myPlayerIdx=myIdx>=0?myIdx:0;
     if(window._gameReady) window.startGame();
@@ -1192,6 +1223,43 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
 .fx-seq-ok-pts { color:var(--yel); text-shadow:-3px -3px 0 var(--ink),3px -3px 0 var(--ink),-3px 3px 0 var(--ink),3px 3px 0 var(--ink),6px 6px 0 var(--red); }
 .fx-col-ok-burst .fx-col-ok-main { color:var(--red); text-shadow:-3px -3px 0 #fff,3px -3px 0 #fff,-3px 3px 0 #fff,3px 3px 0 #fff,6px 6px 0 var(--ink); }
 
+/* ══ v9：連線共編感 ══ */
+#turn-frame { display:none; position:fixed; inset:0; z-index:90; pointer-events:none; border:7px solid var(--pc,#151313);
+  box-shadow:inset 0 0 28px color-mix(in srgb, var(--pc,#151313) 55%, transparent); }
+#turn-frame.show { display:block; }
+.yourturn { position:fixed; inset:0; z-index:96; display:none; align-items:center; justify-content:center; background:rgba(21,19,19,.4); pointer-events:none; }
+.yourturn.show { display:flex; animation:yt-in .4s cubic-bezier(.22,1,.36,1); }
+.yourturn > div { background:var(--pc); color:#fff; font-size:clamp(48px,7vw,88px); font-weight:900; padding:16px 54px; border:5px solid var(--ink);
+  box-shadow:10px 10px 0 var(--ink); transform:rotate(-3deg); text-align:center;
+  text-shadow:-4px -4px 0 var(--ink),4px -4px 0 var(--ink),-4px 4px 0 var(--ink),4px 4px 0 var(--ink); }
+.yourturn small { display:block; font-size:clamp(16px,2vw,24px); letter-spacing:3px; margin-top:4px; text-shadow:none; }
+@keyframes yt-in { from { opacity:0; transform:scale(1.35); } }
+@keyframes lv-pulse { 50% { transform:scale(1.07); box-shadow:0 0 0 6px var(--pc),4px 4px 0 var(--ink); } }
+.deck-btn.lv-pulse { animation:lv-pulse 1s ease-in-out infinite; }
+.col.lv-hl { outline:5px solid var(--pc); outline-offset:-2px; position:relative; }
+.col.lv-hl .col-cards { background-color:color-mix(in srgb, var(--pc) 12%, #fff); }
+.lv-tag { position:absolute; z-index:30; background:var(--pc); color:#fff; font-weight:900; font-size:13px; padding:3px 10px; border:2px solid var(--ink); box-shadow:2px 2px 0 var(--ink); white-space:nowrap; }
+.lv-tag-col { top:90px; right:12px; }
+.lv-gap { position:relative; margin-left:70px; min-height:34px; display:flex; align-items:center; padding:0 10px; font-size:13px; font-weight:900;
+  color:var(--pc); border:3px solid var(--pc); background:color-mix(in srgb, var(--pc) 18%, #fff); }
+.lv-gap { padding-right:90px; }
+.lv-gap .lv-tag { top:50%; right:6px; transform:translateY(-50%); }
+.lv-back { display:flex; gap:12px; align-items:center; background:#fff; border:3px solid var(--ink); box-shadow:5px 5px 0 var(--pc); padding:12px; font-size:14px; line-height:1.45; }
+.lv-back img { width:72px; border-radius:6px; border:2px solid var(--ink); }
+.lv-back b { display:block; font-size:18px; color:var(--pc); }
+.lv-back span { font-size:12px; color:#666; }
+.lv-reveal { margin-top:14px; display:inline-flex; flex-wrap:wrap; justify-content:center; gap:4px 14px; align-items:baseline; background:#fff; border:4px solid var(--ink);
+  box-shadow:6px 6px 0 var(--ink); padding:10px 22px; font-size:clamp(16px,2.2vw,24px); font-weight:900; color:var(--ink); text-shadow:none; letter-spacing:0; }
+.lv-reveal em { font-style:normal; color:var(--red); font-size:1.25em; }
+.lv-reveal small { font-size:.65em; color:#555; }
+.fx-col-ok-main small { display:block; font-size:.42em; text-align:center; letter-spacing:2px; }
+@media (max-width:900px), (max-height:520px) {
+  #turn-frame { border-width:5px; }
+  .lv-back { padding:8px; gap:8px; } .lv-back img { width:44px; } .lv-back b { font-size:15px; }
+  .lv-tag-col { top:70px; }
+}
+@media (prefers-reduced-motion:reduce) { .deck-btn.lv-pulse, .yourturn.show { animation:none; } }
+
 </style>
 </head>
 <body>
@@ -1571,6 +1639,10 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
   </div>
 </div>
 
+<!-- 連線：輪到誰的外框、輪到你了 -->
+<div id="turn-frame"></div>
+<div class="yourturn" id="yourturn"><div>輪到你了！<small></small></div></div>
+
 <!-- 答錯特效 -->
 <div class="fx-overlay fx-wrong" id="fx-wrong">
   <div class="fx-wrong-bg"></div>
@@ -1856,7 +1928,7 @@ function beginGame(){
 }
 
 // ══ 渲染 ══
-function renderAll(){ renderScoreboard(); renderTurnBanner(); renderCols(); }
+function renderAll(){ renderScoreboard(); renderTurnBanner(); renderCols(); if(window.onlineMode) applyLiveView(); }
 
 function esc(s){ return String(s).replace(/[&<>"']/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];}); }
 function renderScoreboard(){
@@ -1920,7 +1992,7 @@ function insBtnHTML(c,pos,sorted){
   else if(!a) lbl='放在 '+b.year+' 之前';
   else if(!b) lbl='放在 '+a.year+' 之後';
   else lbl='放在 '+a.year+' ～ '+b.year+' 之間';
-  return '<button class="ins-btn" onclick="seqClick('+c+','+pos+',event)">'+lbl+'</button>';
+  return '<button class="ins-btn" data-pos="'+pos+'" onclick="seqClick('+c+','+pos+',event)">'+lbl+'</button>';
 }
 
 function updateDeckCounts(){
@@ -1952,6 +2024,7 @@ function onlineDraw(kind){
   var deck=(kind==='bonus')?bonusDeck:bookDeck;
   if(deck.length===0){ if(kind==='book') checkEnd(); return; }
   window._turnBusy=true;
+  document.querySelectorAll('.deck-btn.lv-pulse').forEach(function(b){ b.classList.remove('lv-pulse'); });
   window.fbDraw(kind).then(function(id){
     if(id==null){ window._turnBusy=false; return; }
     sfxDraw();
@@ -1965,6 +2038,7 @@ function startCard(card){
   curIsRetry=(cardHistory[card.id]!==undefined);
   curColScoredBefore=curIsRetry&&cardHistory[card.id]&&cardHistory[card.id].colScored;
   curPhase='pick-col';
+  sendLive('pick-col',null,null);
   showCurCard(card,curIsRetry);
   document.getElementById('status-msg').textContent=curIsRetry?'⚡ 再來一次！選欄位':'選擇屬於哪個時代';
   renderAll();
@@ -1997,6 +2071,7 @@ function colClick(idx){
     }
     if(window.onlineMode&&window.fbSyncHistory) window.fbSyncHistory();
     curPhase='pick-seq';
+    sendLive('pick-seq',idx,null);
     document.getElementById('status-msg').textContent='選擇正確的時間位置';
     showFxColOk(function(){renderAll();});
   } else {
@@ -2052,6 +2127,7 @@ function returnCard(){
 
 // ══ 特效 ══
 function showFxWrong(cb){
+  broadcastFx({type:curIsRetry?'wrong-reveal':'wrong-return'});
   sfxWrong();
   var sub=document.getElementById('fx-wrong-sub');
   if(sub) sub.textContent=soloMode?'公布答案！':'下面一位！';
@@ -2060,12 +2136,14 @@ function showFxWrong(cb){
   setTimeout(function(){el.classList.remove('show','fx-wrong-shake');if(cb)cb();},1600);
 }
 function showFxColOk(cb){
+  broadcastFx({type:'col'});
   sfxColOk();
   var el=document.getElementById('fx-col-ok');
   el.classList.add('show');
   setTimeout(function(){el.classList.remove('show');if(cb)cb();},1000);
 }
 function showFxSeqOk(pts,cb){
+  broadcastFx({type:'seq',pts:pts});
   sfxSeqOk();
   document.getElementById('fx-seq-pts').textContent=(pts>0?'+'+pts+'分':'放對了！');
   spawnConfetti();
@@ -2124,6 +2202,7 @@ function endTurn(cardPlaced){
   cur=null; curColConfirmed=-1; curIsRetry=false; curColScoredBefore=false; curPhase='idle';
   if(window.onlineMode){
     window._turnBusy=false;
+    sendLive('idle',null,null);
     // 線上模式：放牌成功算結束這回合，由結束回合的這位玩家自己請求換人
     renderAll(); checkEnd();
     if(window._onlineCurrentPlayer===window._uid){
@@ -2321,6 +2400,108 @@ function renderBoardModal(){
   }
   html+='<div class="bv-foot">課本牌堆剩 '+bookDeck.length+' 張　機會牌堆剩 '+bonusDeck.length+' 張</div>';
   el.innerHTML=html;
+}
+
+// ══ 連線：共編感（看得到輪到的人在做什麼、答對答錯）══
+function sendLive(phase,col,gap){
+  if(!window.onlineMode || !window.fbLive) return;
+  window.fbLive({phase:phase, col:(col==null||isNaN(col))?null:col, gap:(gap==null||isNaN(gap))?null:gap});
+}
+function broadcastFx(fx){
+  if(!window.onlineMode || !window.fbFx || window._onlineCurrentPlayer!==window._uid || !cur) return;
+  fx.id=cur.id; window.fbFx(fx);
+}
+// 輪到的人手指或滑鼠移到哪裡，就告訴其他人
+function trackLive(e){
+  if(!window.onlineMode || window._onlineCurrentPlayer!==window._uid || !e.target.closest) return;
+  if(curPhase==='pick-col'){
+    var cl=e.target.closest('.col'); sendLive('pick-col',cl?+cl.id.slice(3):null,null);
+  } else if(curPhase==='pick-seq'){
+    var g=e.target.closest('.ins-btn'); sendLive('pick-seq',curColConfirmed,g?+g.getAttribute('data-pos'):null);
+  }
+}
+document.addEventListener('pointerover',trackLive);
+document.addEventListener('pointerdown',trackLive);
+
+function nextOnlineName(byId){
+  var i=players.findIndex(function(p){return p.id===byId;});
+  for(var k=1;k<=players.length;k++){ var q=players[(i+k)%players.length]; if(q && !q.offline) return q.name; }
+  return '';
+}
+// 外框顏色、輪到誰、旁觀者看到的牌背與亮起的欄／縫
+function applyLiveView(){
+  if(!window.onlineMode || !players.length) return;
+  var p=players[currentPlayer]; if(!p) return;
+  var mine=(p.id===window._uid), col=p.color, name=esc(p.name);
+  var fr=document.getElementById('turn-frame'); if(fr){ fr.style.setProperty('--pc',col); fr.classList.add('show'); }
+  var tb=document.querySelector('.turn-banner'); if(tb){ tb.style.borderLeftColor=col; tb.style.boxShadow='3px 3px 0 '+col; }
+  document.querySelectorAll('.lv-hl').forEach(function(e){ e.classList.remove('lv-hl'); });
+  document.querySelectorAll('.lv-tag,.lv-gap').forEach(function(e){ e.remove(); });
+  var canDraw=mine && curPhase==='idle' && !window._turnBusy && !window._ended;
+  document.getElementById('draw-btn').classList.toggle('lv-pulse',canDraw && bookDeck.length>0);
+  document.getElementById('bonus-btn').classList.toggle('lv-pulse',canDraw && bonusUnlocked && bonusDeck.length>0);
+  document.getElementById('game-wrap').style.setProperty('--pc',col);
+  if(mine) return;
+  // ── 以下是旁觀者的畫面 ──
+  document.getElementById('turn-phase').textContent='作答中…';
+  var oc=window._onlineCur, lv=window._liveState;
+  if(lv && lv.by!==p.id) lv=null;
+  var wrap=document.getElementById('cur-card-wrap'), st=document.getElementById('status-msg');
+  if(oc && oc.by===p.id){
+    var cd=CARD_BY_ID[oc.id], bonus=cd&&cd.cat==='bonus';
+    wrap.innerHTML='<div class="lv-back" style="--pc:'+col+'"><img src="img/'+(bonus?'deck_bonus':'deck_book')+'.webp" alt="牌背">'
+      +'<div><b>'+name+'</b>抽了一張'+(bonus?'機會牌':'課本牌')+'<br><span>只有'+name+'看得到內容</span></div></div>';
+    st.textContent=(lv && lv.phase==='pick-seq' && lv.col!=null) ? p.name+' 選了「'+COL_NAMES[lv.col]+'」，正在找位置…' : '等 '+p.name+' 選時代…';
+  } else {
+    wrap.innerHTML='<div class="cur-placeholder">等 '+name+' 抽牌</div>';
+    st.textContent='輪到 '+p.name+'，一起看他怎麼放';
+  }
+  if(!lv || lv.col==null) return;
+  var colEl=document.getElementById('col'+lv.col); if(!colEl) return;
+  colEl.style.setProperty('--pc',col); colEl.classList.add('lv-hl');
+  if(lv.phase==='pick-col'){
+    colEl.insertAdjacentHTML('beforeend','<span class="lv-tag lv-tag-col" style="--pc:'+col+'">'+name+' 指著這欄</span>');
+  } else if(lv.phase==='pick-seq' && lv.gap!=null){
+    var sorted=placed[lv.col].slice().sort(function(a,b){return a.year-b.year;});
+    var a=sorted[lv.gap-1], b=sorted[lv.gap];
+    var lbl=(!a&&!b)?'這欄第一張':(!a?b.year+' 之前':(!b?a.year+' 之後':a.year+' ～ '+b.year+' 之間'));
+    var html='<div class="lv-gap" style="--pc:'+col+'">'+lbl+'<span class="lv-tag" style="--pc:'+col+'">'+name+'</span></div>';
+    var cards=document.querySelectorAll('#cards'+lv.col+' .ev-card');
+    if(!cards.length) document.getElementById('cards'+lv.col).insertAdjacentHTML('afterbegin',html);
+    else if(lv.gap>=cards.length) cards[cards.length-1].insertAdjacentHTML('afterend',html);
+    else cards[lv.gap].insertAdjacentHTML('beforebegin',html);
+  }
+}
+// 輪到我時：中央大字「輪到你了！」
+function showYourTurn(){
+  var me=players.find(function(x){return x.id===window._uid;}); if(!me||window._ended) return;
+  var el=document.getElementById('yourturn'); el.style.setProperty('--pc',me.color);
+  el.querySelector('small').textContent=me.name+'，點牌堆抽一張牌';
+  el.classList.add('show'); clearTimeout(showYourTurn.t);
+  showYourTurn.t=setTimeout(function(){ el.classList.remove('show'); },1600);
+}
+// 別人答完：播一樣的全螢幕特效，換成他的名字（答錯放回牌堆時不公布答案，以免下一位抽到就知道）
+function showRemoteFx(v){
+  if(window._ended) return;
+  var pi=players.findIndex(function(p){return p.id===v.by;}); if(pi<0) return;
+  var nm=esc(players[pi].name), cd=(v.id!=null)?CARD_BY_ID[v.id]:null, nx=esc(nextOnlineName(v.by));
+  var reveal=cd?'<span class="lv-reveal">'+(v.type==='wrong-reveal'?'正確答案：':'')+esc(cd.event)+'<em>'+cd.year+'</em><small>'+COL_NAMES[cd.col]+'</small></span>':'';
+  if(v.type==='col'){
+    sfxColOk(); var el=document.getElementById('fx-col-ok'), m=el.querySelector('.fx-col-ok-main');
+    m.innerHTML='<small>'+nm+'</small>正確！'; el.classList.add('show');
+    setTimeout(function(){ el.classList.remove('show'); m.textContent='正確！'; },1000);
+  } else if(v.type==='seq'){
+    sfxSeqOk(); var main=document.querySelector('.fx-seq-ok-main'), pts=document.getElementById('fx-seq-pts');
+    main.innerHTML=nm+' 答對了！'; pts.innerHTML=(v.pts>0?'+'+v.pts+' 分':'放對了！')+'<br>'+reveal;
+    spawnConfetti(); var el2=document.getElementById('fx-seq-ok'); el2.classList.add('show');
+    setTimeout(function(){ el2.classList.remove('show'); main.textContent='正確！！'; document.getElementById('confetti-wrap').innerHTML=''; },1800);
+  } else {
+    sfxWrong(); var wm=document.querySelector('.fx-wrong-main'), sub=document.getElementById('fx-wrong-sub');
+    wm.innerHTML=nm+' 答錯了！';
+    sub.innerHTML=(v.type==='wrong-return') ? '這張牌回到牌堆，下面輪到 '+nx+'！' : '下面輪到 '+nx+'！<br>'+reveal;
+    var el3=document.getElementById('fx-wrong'); el3.classList.add('show','fx-wrong-shake');
+    setTimeout(function(){ el3.classList.remove('show','fx-wrong-shake'); wm.textContent='答錯！！'; },1600);
+  }
 }
 
 // SFX輪播
