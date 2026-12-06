@@ -382,7 +382,8 @@
           if(!fired){ fired=true; window.fbNextTurn(expected); }
           return;
         }
-        if(left<=3 && num.textContent!==String(left) && window.sfxTick) window.sfxTick();
+        // 倒數：只有輪到的人聽得到；剩 5、4 秒低音一聲，剩 3、2、1 秒高音兩聲（加速感）
+        if(left<=5 && num.textContent!==String(left) && expected===myId() && window.sfxCountdown) window.sfxCountdown(left);
         num.textContent=left;
         timer.classList.toggle('urgent',left<=3);
       },500);
@@ -1840,6 +1841,12 @@ function toggleSound(){
 function renderSoundBtn(){ var b=document.getElementById('sound-btn'); if(b){ b.textContent=sfxMuted?'音效 關':'音效 開'; b.classList.toggle('off',sfxMuted); } }
 document.addEventListener('pointerdown',function(){ var ac=getAC(); if(ac&&ac.state==='suspended') ac.resume(); loadSfx(); });
 function sfxTick(){ if(playSfx('tick',0.7)) return; playTone(1400,'square',0.04,0.12,0); }
+function sfxCountdown(left){
+  if(sfxMuted) return;
+  if(left>3){ playTone(660,'square',0.07,0.16,0); return; }            // 5、4：低沉一聲
+  var f=880+(3-left)*220;                                              // 3、2、1：音越來越高
+  playTone(f,'square',0.06,0.2,0); playTone(f,'square',0.06,0.2,0.22); // 每秒兩聲＝加速
+}
 function sfxTimeup(){ if(playSfx('timeup')) return; playTone(880,'square',0.25,0.25,0); playTone(660,'square',0.35,0.25,0.25); }
 function sfxYourTurn(){ if(playSfx('turn')) return; playTone(660,'sine',0.12,0.3,0); playTone(990,'sine',0.18,0.3,0.12); }
 function playTone(freq,type,dur,vol,delay){
@@ -2269,7 +2276,7 @@ function closeReveal(){ document.getElementById('modal-reveal').classList.remove
 // ══ 放牌 ══
 function placeCard(c,card,stamp){
   card.stampRevealed=stamp; placed[c].push(card); placed[c].sort(function(a,b){return a.year-b.year;});
-  markFresh(card.id,(players[currentPlayer]||{}).color,1800);   // 自己的特效結束後開始閃
+  if(window.onlineMode) markFresh(card.id,(players[currentPlayer]||{}).color,1800);   // 只有連線對戰才閃（自己的特效結束後開始）
 }
 
 // ══ 回合結束 ══
