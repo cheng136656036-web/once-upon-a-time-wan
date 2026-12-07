@@ -1329,6 +1329,15 @@ button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
   .online-title.ribbon { min-width:0; }
 }
 
+/* ══ v13：手機直放時答錯畫面，字放上方、圖對準男孩 ══ */
+@media (max-aspect-ratio: 4/5) {
+  .fx-wrong.show { background:#160404; }
+  .fx-wrong .fx-art { top:auto; bottom:0; height:66%; object-fit:cover; object-position:86% 40%;
+    -webkit-mask-image:linear-gradient(to bottom, transparent 0%, #000 22%); mask-image:linear-gradient(to bottom, transparent 0%, #000 22%); }
+  .fx-wrong { align-items:flex-start; }
+  .fx-wrong .fx-wrong-text { margin:18vh 0 0 7vw; }
+}
+
 </style>
 </head>
 <body>
@@ -1928,7 +1937,7 @@ var BOOK=[
 ];
 var BONUS=[
   {id:101,type:'world',   cat:'bonus',col:0,event:'貝多芬完成命運交響曲',year:1808,hint:'第五號交響曲，最著名的四個音符'},
-  {id:102,type:'world',   cat:'bonus',col:0,event:'第一次世界大戰爆發',  year:1914,hint:'薩拉熱窩事件引爆的全球衝突'},
+  {id:102,type:'world',   cat:'bonus',col:0,event:'第一次世界大戰爆發',  year:1914,hint:'塞拉耶佛事件引爆的全球衝突'},
   {id:103,type:'world',   cat:'bonus',col:1,event:'第一座迪士尼樂園開幕',year:1955,hint:'加州安納罕，米奇的夢幻王國'},
   {id:104,type:'world',   cat:'bonus',col:1,event:'合歡山滑雪場創立',    year:1966,hint:'台灣高山上的冬季樂園'},
   {id:105,type:'world',   cat:'bonus',col:1,event:'任天堂紅白機發售',    year:1983,hint:'超級瑪利歐的誕生平台'},
